@@ -13,9 +13,13 @@ class ChangeIn(BaseModel):
 
 
 class HitIn(BaseModel):
-    工程ID: int = 1
-    键摘要: str
+    工程ID: int | None = 1
+    键摘要: str | None = None
     强制未命中: bool = False
+    # 英文别名，方便脚本/夹具直接调用
+    project_id: int | None = None
+    key_digest: str | None = None
+    force_miss: bool | None = None
 
 
 class InvalidateIn(BaseModel):
@@ -29,6 +33,17 @@ class PolicyIn(BaseModel):
     TTL分钟: int | None = None
     自动作废: str | None = None
     冻结: str | None = None
+    # 源失命中听法：策钉页新加的唯一权威，规范值「必须源在」/「听格有效」
+    源失命中听法: str | None = None
+    源失听法: str | None = None
+    src_gone_rule: str | None = None
+
+
+class SourceStateIn(BaseModel):
+    工程ID: int = 1
+    变更ID: int | None = None
+    键摘要: str | None = None
+    源态: str = "在册"
 
 
 class HalfStartIn(BaseModel):
@@ -98,17 +113,40 @@ def policy_get():
 
 @router.post("/策钉页")
 def policy_set(body: PolicyIn):
+    rule_raw = body.源失命中听法 if body.源失命中听法 is not None else (
+        body.源失听法 if body.源失听法 is not None else body.src_gone_rule
+    )
+    try:
+        rule = S.normalize_rule(rule_raw) if rule_raw is not None else None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     return S.set_policy(
         max_entries=body.上限条数,
         ttl_min=body.TTL分钟,
         auto_invalidate=body.自动作废,
         freeze=body.冻结,
+        src_gone_rule=rule,
     )  # keys map inside service
 
 
 @router.post("/命中判")
 def hit(body: HitIn):
-    return S.decide_hit(body.工程ID, body.键摘要, body.强制未命中)
+    pid = body.工程ID if body.工程ID is not None else (body.project_id or 1)
+    key = body.键摘要 or body.key_digest or ""
+    force = body.强制未命中 or (bool(body.force_miss) if body.force_miss is not None else False)
+    return S.decide_hit(pid, key, force)
+
+
+@router.post("/变更加/源态")
+def change_source_state(body: SourceStateIn):
+    return S.set_change_source_state(
+        body.工程ID, body.变更ID, body.键摘要, body.源态
+    )
+
+
+@router.get("/源失权威")
+def source_authority(工程ID: int = 1, 键摘要: str = ""):
+    return S.source_authority(工程ID, 键摘要)
 
 
 @router.post("/作废手")

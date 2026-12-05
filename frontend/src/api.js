@@ -16,6 +16,8 @@ export const api = {
   modules: (id = 1) => req("/模块?工程ID=" + id),
   changes: (id = 1) => req("/变更加?工程ID=" + id),
   addChange: (body) => req("/变更加", { method: "POST", body: JSON.stringify(body) }),
+  setSourceState: (body) => req("/变更加/源态", { method: "POST", body: JSON.stringify(body) }),
+  authority: (id, key) => req(`/源失权威?工程ID=${id}&键摘要=${encodeURIComponent(key)}`),
   jobs: (id = 1) => req("/编译队?工程ID=" + id),
   cache: (id = 1) => req("/缓存格?工程ID=" + id),
   arts: (id = 1) => req("/产物纹?工程ID=" + id),

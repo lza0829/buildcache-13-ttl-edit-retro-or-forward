@@ -55,6 +55,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
           kind TEXT NOT NULL,
           state TEXT NOT NULL,
           cache_hit TEXT NOT NULL DEFAULT '否',
+          verdict TEXT NOT NULL DEFAULT '',
           at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS cache_entries (
@@ -81,7 +82,8 @@ def init_schema(conn: sqlite3.Connection) -> None:
           max_entries INTEGER NOT NULL,
           ttl_min INTEGER NOT NULL,
           auto_invalidate TEXT NOT NULL DEFAULT '是',
-          freeze TEXT NOT NULL DEFAULT '否'
+          freeze TEXT NOT NULL DEFAULT '否',
+          src_gone_rule TEXT NOT NULL DEFAULT '必须源在'
         );
         CREATE TABLE IF NOT EXISTS inflight (
           id INTEGER PRIMARY KEY,
@@ -108,3 +110,18 @@ def init_schema(conn: sqlite3.Connection) -> None:
         );
         """
     )
+    # 轻量迁移：旧库补齐源失命中听法列与编译队本笔标记列。
+    policy_cols = {r["name"] for r in conn.execute("PRAGMA table_info(policy)").fetchall()}
+    if "src_gone_rule" not in policy_cols:
+        conn.execute(
+            "ALTER TABLE policy ADD COLUMN src_gone_rule TEXT NOT NULL DEFAULT '必须源在'"
+        )
+    job_cols = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)").fetchall()}
+    if "verdict" not in job_cols:
+        conn.execute("ALTER TABLE jobs ADD COLUMN verdict TEXT NOT NULL DEFAULT ''")
+    # 变更加源态：源行在册 / 已删除 / 已撤出。旧表没有源态列时补齐，默认在册。
+    change_cols = {r["name"] for r in conn.execute("PRAGMA table_info(changes)").fetchall()}
+    if "source_state" not in change_cols:
+        conn.execute(
+            "ALTER TABLE changes ADD COLUMN source_state TEXT NOT NULL DEFAULT '在册'"
+        )
